@@ -1,0 +1,16 @@
+# Données : ne pas redistribuer le dataset, le télécharger depuis Kaggle
+data/*
+!data/README.md
+data_fake/
+# Entraînement : on versionne seulement les poids EMA finaux (quelques Mo) et les journaux
+runs/*/checkpoints/last.pt
+runs/smoke/
+runs/check_fake/
+results/smoke/
+results/check_fake/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+.gradio/
+flagged/

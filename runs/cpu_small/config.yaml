@@ -1,0 +1,90 @@
+config:
+  seed: 42
+  data:
+    data_dir: data/heartbeat
+    val_fraction: 0.1
+    seq_len: 192
+    max_train_per_class: 2000
+  model:
+    base_channels: 32
+    channel_mults:
+    - 1
+    - 2
+    - 4
+    num_res_blocks: 2
+    attention: true
+    dropout: 0.1
+  diffusion:
+    timesteps: 1000
+    beta_schedule: linear
+    beta_start: 0.0001
+    beta_end: 0.02
+  training:
+    out_dir: runs/cpu_small
+    epochs: 60
+    batch_size: 128
+    lr: 0.0002
+    weight_decay: 0.0
+    warmup_steps: 200
+    grad_clip: 1.0
+    ema_decay: 0.999
+    p_uncond: 0.1
+    sampler: sqrt
+    amp: true
+    num_workers: 0
+    preview_every: 5
+  sampling:
+    method: ddim
+    steps: 100
+    guidance: 1.0
+  evaluation:
+    out_dir: results/cpu_small
+    n_per_class: 300
+    guidance_grid:
+    - 0.0
+    - 0.5
+    - 1.0
+    - 2.0
+    - 4.0
+    steps_grid:
+    - 10
+    - 20
+    - 50
+    - 100
+    - 1000
+    steps_guidance: 1.0
+    n_per_class_steps: 200
+    max_ref_per_class: 1500
+    classifier_epochs: 6
+    utility_seeds:
+    - 0
+    tstr_n_per_class: 1500
+    augment_target: 3000
+    batch_size_gen: 512
+n_parameters: 1316001
+environment:
+  python: 3.13.18
+  torch: 2.16.0+cu132
+  device: cpu
+  platform: Linux-6.18.44-fc-v2836-x86_64-with-glibc2.39
+  cpu_count: 2
+train_counts:
+  N: 2000
+  S: 2000
+  V: 2000
+  F: 577
+  Q: 2000
+val_counts:
+  N: 7247
+  S: 222
+  V: 579
+  F: 64
+  Q: 643
+total_training_time_min: 56.12
+final:
+  epoch: 60
+  step: 4020
+  train_loss: 0.02284946659607674
+  val_loss: 0.022966474799310597
+  lr: 0.0002
+  epoch_time_s: 48.44232797622681

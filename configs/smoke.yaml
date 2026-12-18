@@ -1,0 +1,27 @@
+# Test rapide sur CPU (quelques minutes) : vérifie que tout le pipeline tourne. Résultats NON significatifs.
+base: default.yaml
+data:
+  data_dir: data_fake
+  max_train_per_class: 400
+model:
+  base_channels: 32
+  num_res_blocks: 1
+training:
+  out_dir: runs/smoke
+  epochs: 3
+  batch_size: 64
+  warmup_steps: 20
+  num_workers: 0
+  preview_every: 3
+evaluation:
+  out_dir: results/smoke
+  n_per_class: 40
+  guidance_grid: [0.0, 2.0]
+  steps_grid: [10, 1000]
+  n_per_class_steps: 20
+  max_ref_per_class: 300
+  classifier_epochs: 2
+  utility_seeds: [0]
+  tstr_n_per_class: 60
+  augment_target: 120
+  batch_size_gen: 256

@@ -1,0 +1,23 @@
+# Variante légère pour un PC sans GPU (~35 min d'entraînement sur un CPU 2 cœurs) : sous-ensemble justifié + petit U-Net.
+base: default.yaml
+data:
+  max_train_per_class: 2000       # au plus 2000 battements par classe (F en a ~580 : gardé en entier)
+model:
+  base_channels: 32
+training:
+  out_dir: runs/cpu_small
+  epochs: 60
+  batch_size: 128
+  warmup_steps: 200
+  num_workers: 0
+evaluation:                       # évaluation allégée pour CPU (~1 h)
+  out_dir: results/cpu_small
+  n_per_class: 200
+  n_per_class_steps: 100
+  steps_grid: [10, 20, 50, 100, 250, 1000]
+  max_ref_per_class: 1500
+  classifier_epochs: 5
+  utility_seeds: [0]
+  tstr_n_per_class: 1000
+  augment_target: 2000
+  batch_size_gen: 512

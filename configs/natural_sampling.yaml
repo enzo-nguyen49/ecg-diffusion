@@ -1,0 +1,7 @@
+# Ablation : même modèle, mais les classes sont tirées selon leur fréquence naturelle (sans rééquilibrage).
+base: default.yaml
+training:
+  out_dir: runs/natural_sampling
+  sampler: none
+evaluation:
+  out_dir: results/natural_sampling

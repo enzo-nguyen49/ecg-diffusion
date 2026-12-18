@@ -1,0 +1,55 @@
+# Configuration principale (entraînement sur GPU Kaggle / Colab, ~20-30 min sur T4 / P100)
+seed: 42
+
+data:
+  data_dir: data/heartbeat        # dossier contenant mitbih_train.csv et mitbih_test.csv
+  val_fraction: 0.1               # validation stratifiée extraite du train (jamais du test)
+  seq_len: 192                    # 187 points complétés par des zéros (divisible par 4 pour le U-Net)
+  max_train_per_class: null       # sous-échantillonnage optionnel (ex. 5000) si peu de ressources
+
+model:
+  base_channels: 64
+  channel_mults: [1, 2, 4]        # résolutions 192 -> 96 -> 48
+  num_res_blocks: 2
+  attention: true                 # self-attention à la résolution 48
+  dropout: 0.1
+
+diffusion:                        # mêmes valeurs que Ho et al. (2020)
+  timesteps: 1000
+  beta_schedule: linear
+  beta_start: 1.0e-4
+  beta_end: 0.02
+
+training:
+  out_dir: runs/default
+  epochs: 40
+  batch_size: 256
+  lr: 2.0e-4
+  weight_decay: 0.0
+  warmup_steps: 500
+  grad_clip: 1.0
+  ema_decay: 0.999
+  p_uncond: 0.1                   # probabilité de retirer la classe (guidage classifier-free)
+  sampler: sqrt                   # none | sqrt | balanced : fréquence de tirage des classes rares
+  amp: true
+  num_workers: 2
+  preview_every: 5
+
+sampling:                         # réglage « principal » utilisé pour l'évaluation d'utilité
+  method: ddim
+  steps: 100
+  guidance: 1.0
+
+evaluation:
+  out_dir: results
+  n_per_class: 500                # battements générés par classe pour les métriques de fidélité
+  guidance_grid: [0.0, 0.5, 1.0, 2.0, 4.0]       # expérience 1 : échelle de guidage w
+  steps_grid: [10, 20, 50, 100, 250, 1000]       # expérience 2 : nombre de pas (1000 = DDPM ancestral)
+  steps_guidance: 1.0
+  n_per_class_steps: 300
+  max_ref_per_class: 3000         # taille max des ensembles réels utilisés pour les distances
+  classifier_epochs: 10
+  utility_seeds: [0, 1, 2]        # répétitions des expériences de classification (moyenne ± écart-type)
+  tstr_n_per_class: 3000          # Train on Synthetic : battements synthétiques par classe
+  augment_target: 6000            # augmentation : chaque classe rare est complétée jusqu'à ce total
+  batch_size_gen: 2048
