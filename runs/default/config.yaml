@@ -1,0 +1,95 @@
+config:
+  seed: 42
+  data:
+    data_dir: /kaggle/input
+    val_fraction: 0.1
+    seq_len: 192
+    max_train_per_class: null
+  model:
+    base_channels: 64
+    channel_mults:
+    - 1
+    - 2
+    - 4
+    num_res_blocks: 2
+    attention: true
+    dropout: 0.1
+  diffusion:
+    timesteps: 1000
+    beta_schedule: linear
+    beta_start: 0.0001
+    beta_end: 0.02
+  training:
+    out_dir: runs/default
+    epochs: 40
+    batch_size: 256
+    lr: 0.0002
+    weight_decay: 0.0
+    warmup_steps: 500
+    grad_clip: 1.0
+    ema_decay: 0.999
+    p_uncond: 0.1
+    sampler: sqrt
+    amp: true
+    num_workers: 2
+    preview_every: 5
+  sampling:
+    method: ddim
+    steps: 100
+    guidance: 1.0
+  evaluation:
+    out_dir: results
+    n_per_class: 500
+    guidance_grid:
+    - 0.0
+    - 0.5
+    - 1.0
+    - 2.0
+    - 4.0
+    steps_grid:
+    - 10
+    - 20
+    - 50
+    - 100
+    - 250
+    - 1000
+    steps_guidance: 1.0
+    n_per_class_steps: 300
+    max_ref_per_class: 3000
+    classifier_epochs: 10
+    utility_seeds:
+    - 0
+    - 1
+    - 2
+    tstr_n_per_class: 3000
+    augment_target: 6000
+    batch_size_gen: 2048
+n_parameters: 5239105
+environment:
+  python: 3.13.16
+  torch: 2.11.0+cu130
+  device: cuda
+  platform: Linux-6.18.55+-x86_64-with-glibc2.39
+  cpu_count: 4
+  gpu: Tesla T4
+  gpu_memory_gb: 15.6
+train_counts:
+  N: 65224
+  S: 2001
+  V: 5209
+  F: 577
+  Q: 5788
+val_counts:
+  N: 7247
+  S: 222
+  V: 579
+  F: 64
+  Q: 643
+total_training_time_min: 27.62
+final:
+  epoch: 40
+  step: 12280
+  train_loss: 0.018536975886369374
+  val_loss: 0.017826192720507568
+  lr: 0.0002
+  epoch_time_s: 40.471853733062744

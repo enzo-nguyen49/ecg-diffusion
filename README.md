@@ -154,7 +154,7 @@ python app/app.py      --ckpt runs/default/checkpoints/ema.pt                   
 
 **Test sans Kaggle.** `python -m src.data --make-fake data_fake && python -m src.train --config configs/smoke.yaml` lance tout le pipeline en quelques minutes sur des **données factices**. Cela sert uniquement à vérifier le code.
 
-**Poids.** Les poids EMA du modèle léger, `runs/cpu_small/checkpoints/ema.pt` (5 Mo), sont versionnés. On peut donc générer et lancer l'application **sans réentraîner** : `app/app.py` utilise automatiquement ce modèle si `runs/default/` n'existe pas encore. Après l'entraînement sur GPU, versionnez aussi `runs/default/checkpoints/ema.pt` (environ 21 Mo).
+**Poids.** Les poids EMA sont versionnés pour les deux modèles : `runs/default/checkpoints/ema.pt` (modèle complet entraîné sur GPU, 21 Mo) et `runs/cpu_small/checkpoints/ema.pt` (modèle léger, 5 Mo). On peut donc générer des battements et lancer l'application **sans réentraîner**. `app/app.py` utilise le modèle complet par défaut.
 
 ## 5. Évaluation : méthode
 
@@ -181,7 +181,7 @@ En option, une **ablation d'entraînement** compare le tirage rééquilibré au 
 Deux niveaux de résultats sont prévus :
 
 * **6.A Résultats préliminaires**, déjà dans le dépôt. Il s'agit de la version légère `configs/cpu_small.yaml`, entraînée sur CPU (2 cœurs, 56 min, 60 époques, environ 4 000 pas) : un U-Net de 1,3 M de paramètres, avec au plus 2 000 battements par classe. Les poids sont dans `runs/cpu_small/`, les métriques et figures dans `results/cpu_small/`.
-* **6.B Résultats finaux**, à produire sur un GPU Kaggle. C'est la configuration complète `configs/default.yaml` : U-Net de 5,2 M de paramètres, tout le train, évaluation complète avec 3 graines. **À COMPLÉTER.**
+* **6.B Résultats finaux.** C'est la configuration complète `configs/default.yaml`, entraînée sur Kaggle (GPU Tesla T4, 27,6 min, 40 époques, environ 12 000 pas) : U-Net de 5,2 M de paramètres, tout le train, évaluation complète avec 3 graines pour l'utilité (70 min). Les poids sont dans `runs/default/`, les métriques et figures dans `results/`. **Ce sont les résultats de référence du projet.**
 
 ### 6.A Résultats préliminaires (version légère, CPU)
 
@@ -290,30 +290,146 @@ Dans la version légère, seule la classe F est complétée : elle passe de 577 
 * **Un classifieur entraîné uniquement sur du synthétique (TSTR) atteint un macro-F1 de 0,60** sur le vrai test. Les synthétiques portent donc une bonne partie de l'information de classe (N 0,89, Q 0,92), mais pas assez pour les frontières fines entre classes rares (F 0,20, S 0,34). L'entraînement équilibré (1 000 par classe), face à un test très déséquilibré, pénalise aussi la précision sur les classes rares.
 * **Conclusion honnête à ce stade** : les battements sont réalistes et nouveaux, mais leur intérêt pour la classification reste à démontrer sur le modèle complet.
 
-### 6.B Résultats finaux (GPU, configuration complète)
+### 6.B Résultats finaux (GPU Kaggle, configuration complète)
 
-> **À COMPLÉTER** après avoir exécuté `notebooks/ecg_diffusion_kaggle.ipynb` sur Kaggle. Copiez `results/summary.md`, remplacez les chemins `cpu_small` par ceux de la version complète, puis comparez avec 6.A : le modèle plus grand et le train complet améliorent-ils la classe N et la distance de Fréchet ?
+Notebook exécuté : *ECG synthetiques par diffusion (DDPM) - ESEO Gen AI* (Kaggle, version 1, « Save & Run All », 99 min au total). Configuration : `runs/default/config.yaml`.
 
-**Configuration réellement utilisée :** GPU **…**, durée d'entraînement **… min**, perte de validation finale **…** (voir `runs/default/config.yaml` et `runs/default/history.csv`).
+| | |
+|---|---|
+| Matériel | GPU Tesla T4 (15,6 Go), PyTorch 2.11, Python 3.13 |
+| Modèle | U-Net 1D, 5 239 105 paramètres |
+| Entraînement | 40 époques (environ 12 300 pas), **27,6 min** |
+| Perte finale | train 0,0185, **validation 0,0178** |
+
+#### Entraînement
+![courbes de perte](runs/default/loss.png)
+
+La perte chute dès la 2ᵉ époque (0,48 → 0,031), puis diminue régulièrement jusqu'à 0,0178 en validation. La perte de validation (poids EMA, sans dropout) reste **sous** la perte d'entraînement : il n'y a **aucun sur-apprentissage** de la perte. Le modèle complet atteint dès l'époque 8 la perte finale de la version légère (0,023).
+
+#### Échantillons (non sélectionnés) et débruitage
+| Réels (test) | Synthétiques (les 8 premiers générés de chaque classe, DDIM 100 pas, *w* = 1) |
+|---|---|
+| ![](results/figures/real_grid.png) | ![](results/figures/synthetic_grid.png) |
+
+![processus inverse, classe V](results/figures/denoising_V.png)
+![formes moyennes](results/figures/mean_std.png)
+![autocorrélations](results/figures/autocorrelation.png)
+
+**Par rapport à la version légère :**
+* Les battements N sont bien plus variés et réalistes.
+* La longueur utile est désormais correcte : 111 points contre 110 pour N, et 76 contre 76 pour F.
+* Le bruit résiduel de la zone de remplissage a quasiment disparu.
+
+**Défauts visibles :**
+* Un battement S (le 3ᵉ) n'a pas de fin nette : il n'y a pas de remplissage par des zéros.
+* **Plusieurs battements F se ressemblent beaucoup** (les 1ᵉʳ, 2ᵉ, 5ᵉ, 7ᵉ et 8ᵉ). C'est un premier signe de **concentration sur quelques modes** pour la classe la plus rare, confirmé par les mesures ci-dessous.
+
+#### Métriques par classe (DDIM 100 pas, *w* = 1, 500 battements par classe)
+
+| Classe | Cohérence ↑ | Fréchet ↓ | RMSE moyenne ↓ | RMSE ACF ↓ | Diversité / réel | DCR / réel | Quasi-copies | Longueur synth. / réelle |
+|---|---|---|---|---|---|---|---|---|
+| N | 0.996 | 0.19 | 0.0223 | 0.0333 | 0.96 | 1.22 | 0.002 | 111 / 110 |
+| S | 0.962 | 5.92 | 0.0332 | 0.0150 | 0.95 | 0.82 | 0.096 | 117 / 115 |
+| V | 1.000 | 3.51 | 0.0604 | 0.0230 | 1.10 | 1.29 | 0.006 | 126 / 117 |
+| F | 0.968 | 5.63 | 0.0277 | 0.0483 | 0.93 | 0.96 | 0.050 | 76 / 76 |
+| Q | 1.000 | 2.02 | 0.0809 | 0.0412 | 0.88 | 1.06 | 0.034 | 122 / 118 |
+| *réel train vs test (référence)* | 0.947 | 0.33 | 0.0051 | 0.0033 | 1.00 | – | – | – |
+
+*Lecture :*
+* **La classe N est presque parfaite.** Sa distance de Fréchet (0,19) est même inférieure à la référence réel/réel moyenne (0,33).
+* **Les classes rares sont nettement moins bien modélisées** : 5,9 pour S et 5,6 pour F.
+* **La cohérence de classe est très élevée** : de 0,96 à 1,00, contre 0,947 pour de vrais battements. Avec *w* = 1, les battements générés sont plus « typiques » que la réalité.
+
+#### Nouveauté : le modèle recopie-t-il le train ?
+![plus proches voisins](results/figures/nearest_neighbours.png)
+![histogramme des DCR](results/figures/dcr_histogram.png)
+
+* **N et V ne posent pas de problème.** Leurs battements synthétiques sont **plus loin** du train qu'un vrai battement du test (DCR / réel = 1,22 et 1,29), avec 0,2 % et 0,6 % de quasi-copies.
+* **S et F montrent une mémorisation partielle.**
+  * Pour S, la DCR est de 0,82 fois celle du test et **9,6 %** des battements sont des quasi-copies.
+  * Pour F, ces chiffres sont de 0,96 et **5 %**. La figure le montre : les deux battements F sont superposés à un battement du train (d = 0,21 et 0,25).
+* **L'explication la plus probable** : ces classes n'ont que 2 001 et 577 exemples, et le tirage rééquilibré (`sampler: sqrt`) les montre au réseau beaucoup plus souvent. Il les « apprend par cœur ». Le guidage *w* = 1 accentue ce phénomène (voir l'expérience 1).
+
+C'est **la limite principale du modèle** pour un usage de partage de données.
+
+#### Expérience 1 : guidage *w*
+![compromis guidage](results/figures/exp_guidance.png)
+
+| w | Cohérence ↑ | Fréchet ↓ | Diversité / réel | Quasi-copies | ms / battement |
+|---|---|---|---|---|---|
+| 0 | 0.874 | 0.30 | 1.03 | 0.011 | 34.8 |
+| 0.5 | 0.963 | 1.50 | 0.99 | 0.021 | 68.6 |
+| 1 | 0.983 | 3.42 | 0.97 | 0.028 | 68.8 |
+| 2 | 0.998 | 6.19 | 0.93 | 0.042 | 68.5 |
+| 4 | 0.998 | 8.59 | 0.87 | 0.040 | 68.7 |
+
+On retrouve le compromis de Ho & Salimans (2022), plus net encore que sur CPU :
+* **Sans guidage** (*w* = 0), la distance de Fréchet vaut **0,30**, c'est-à-dire **au niveau de la référence réel/réel (0,33)**. La diversité est égale à celle du réel (1,03) et les quasi-copies tombent à 1,1 %. Le modèle reproduit alors fidèlement la distribution réelle.
+* **Avec le guidage**, chaque classe devient quasi parfaitement reconnaissable (0,874 → 0,998). En contrepartie, la distribution s'éloigne du réel (Fréchet × 28 à *w* = 4), la diversité baisse (0,87) et la mémorisation augmente (4 %).
+
+**Conclusion pratique** : *w* = 0 à 0,5 convient pour des données réalistes et partageables, *w* ≥ 1 pour des exemples « de manuel » très typiques. Le réglage principal (*w* = 1), choisi avant les résultats, n'est donc **pas** le plus réaliste.
+
+#### Expérience 2 : nombre de pas d'échantillonnage
+![compromis pas](results/figures/exp_steps.png)
+
+| Méthode | Pas | Cohérence ↑ | Fréchet ↓ | ms / battement |
+|---|---|---|---|---|
+| DDIM | 10 | 0.987 | 4.51 | 6.9 |
+| DDIM | 20 | 0.989 | 4.65 | 13.9 |
+| DDIM | 50 | 0.987 | 4.33 | 34.3 |
+| DDIM | 100 | 0.983 | 3.92 | 68.8 |
+| DDIM | 250 | 0.983 | 3.65 | 172.5 |
+| DDPM | 1000 | 0.989 | 3.35 | 689.5 |
+
+*(*w* = 1, 300 battements par classe, temps mesurés sur GPU T4.)*
+
+* **Plus on fait de pas, meilleure est la qualité.** La distance de Fréchet passe de 4,5 (DDIM 10 pas) à 3,35 (DDPM 1000 pas), et les quasi-copies de 6,3 % à 2,3 %.
+* **Le temps de génération est proportionnel au nombre de pas** : 6,9 ms contre 690 ms par battement, soit un facteur 100.
+* **DDIM 100 pas offre un compromis raisonnable** : il récupère environ la moitié de l'écart de qualité entre 10 et 1000 pas, pour 10 % du temps. DDIM 250 pas en récupère les trois quarts, pour 25 % du temps.
+* **Comparaison avec la version CPU** : le modèle légèrement entraîné ne profitait presque pas des pas supplémentaires. Avec un réseau ε_θ mieux entraîné, chaque pas apporte davantage.
+
+#### Utilité pour la détection d'arythmies (CNN 1D, test réel, **3 graines**)
+
+| Jeu d'entraînement | Macro-F1 | F1 N | F1 S | F1 V | F1 F | F1 Q |
+|---|---|---|---|---|---|---|
+| réel seul | 0.918 ± 0.001 | 0.993 | 0.833 | 0.967 | 0.804 | 0.993 |
+| réel + sur-échantillonnage naïf | 0.928 ± 0.004 | 0.993 | 0.857 | 0.967 | 0.829 | 0.992 |
+| réel + synthétique | 0.923 ± 0.002 | 0.993 | 0.844 | 0.967 | 0.815 | 0.993 |
+| synthétique seul (TSTR) | 0.801 ± 0.005 | 0.971 | 0.535 | 0.887 | 0.656 | 0.956 |
+
+*(Chaque classe rare est complétée jusqu'à 6 000 exemples. TSTR : 3 000 battements synthétiques par classe.)*
+
+* **Le TSTR progresse fortement : 0,801 contre 0,60 sur CPU.** Un détecteur entraîné **sans aucun battement réel** obtient 0,97 de F1 sur N, 0,96 sur Q et 0,89 sur V. Les synthétiques portent donc l'essentiel de l'information diagnostique, mais pas assez pour S (0,54) et F (0,66), justement les classes mal modélisées.
+* **L'augmentation améliore légèrement le détecteur** : macro-F1 0,918 → 0,923 (+0,005, au-delà de l'écart-type de 0,001 à 0,002). Le gain porte sur les classes rares : S 0,833 → 0,844 et F 0,804 → 0,815.
+* **Mais la simple duplication de vrais battements fait mieux** : 0,928. Une explication cohérente avec la section Nouveauté : pour S et F, une partie des synthétiques sont des quasi-copies du train, donc proches d'une duplication, mais un peu moins fidèles. Le générateur n'apporte pas assez de **diversité nouvelle** sur ces classes pour battre la duplication.
+
+**Conclusion honnête** : le DDPM produit des battements réalistes et majoritairement nouveaux, surtout sans guidage. Il permet d'entraîner un détecteur correct sans données réelles (TSTR 0,80), ce qui est intéressant pour le partage de données. En revanche, dans cette configuration, il ne bat pas le sur-échantillonnage naïf pour l'augmentation. Les pistes pour y parvenir sont décrites en §7.
 
 ## 7. Analyse critique, limites et pistes
 
-*Les points ci-dessous s'appuient sur les résultats préliminaires. Complétez-les ou nuancez-les avec la version GPU.*
+*Les points ci-dessous s'appuient surtout sur les résultats finaux (6.B), complétés par la comparaison avec la version légère (6.A).*
 
 * **La fuite entre patients.** Dans le dataset Kaggle, la séparation train/test se fait **par battement et non par patient**, et aucun identifiant patient n'est fourni. Les mêmes 47 patients se retrouvent donc des deux côtés. Conséquences :
   * Les scores de classification sont **optimistes** pour un patient inconnu.
   * La référence de distance « test → train » est artificiellement faible.
 
   Pour des conclusions cliniques, il faudrait repartir de PhysioNet avec une séparation inter-patients (de Chazal et al., 2004).
-* **La mémorisation partielle de S.** On observe 3,5 % de quasi-copies pour S, alors que les autres classes sont à 0 %. Les longues séries de battements quasi identiques d'un même patient sont faciles à mémoriser. Un taux faible de quasi-copies n'est **pas** une garantie formelle de confidentialité : il faudrait par exemple un entraînement avec confidentialité différentielle (DP-SGD).
-* **Le guidage améliore la lisibilité, pas le réalisme.** Avec *w* ≥ 2, les battements sont reconnus à 98-99 % mais s'éloignent de la vraie distribution. Pour de l'augmentation, il faut regarder l'utilité, pas seulement la cohérence.
+* **La mémorisation des classes rares.** Dans la version complète, on observe 9,6 % de quasi-copies pour S et 5 % pour F, contre moins de 1 % pour N et V. Plusieurs battements F générés sont presque identiques entre eux. Trois facteurs se combinent :
+  * il y a très peu d'exemples (2 001 et 577) ;
+  * le tirage rééquilibré les répète souvent ;
+  * le guidage *w* = 1 pousse vers les exemples les plus typiques.
+
+  Les longues séries de battements S quasi identiques d'un même patient aggravent le phénomène. Un taux faible de quasi-copies n'est **pas** une garantie formelle de confidentialité : il faudrait par exemple un entraînement avec confidentialité différentielle (DP-SGD).
+* **Le guidage améliore la lisibilité, pas le réalisme.** Sans guidage, la distance de Fréchet est au niveau réel/réel (0,30 contre 0,33). Avec *w* = 4, elle est 28 fois plus grande, et la mémorisation augmente. Il aurait fallu choisir *w* = 0 à 0,5 pour l'expérience d'utilité. C'est la première amélioration à tester.
 * **Les métriques reposent sur un CNN.** Cohérence et distance de Fréchet dépendent du classifieur, qui se trompe lui-même sur S et F. Les distances de Fréchet sont biaisées pour les petits effectifs (F : 162 battements de test). Les distances aux plus proches voisins sont calculées sur au plus 1 500 battements de train par classe dans la version légère.
-* **Les artefacts.** Il y a un bruit résiduel d'amplitude environ 0,02 dans la zone de remplissage (la mesure de longueur utilise donc un seuil de 0,03). Les battements générés sont en moyenne **7 à 16 points plus longs** que les réels : leur fin est moins nette. Une petite part de battements est déformée.
+* **Les artefacts.** Dans la version légère, il reste un bruit résiduel d'environ 0,02 dans la zone de remplissage (la mesure de longueur utilise un seuil de 0,03), et les battements sont 7 à 16 points trop longs. La version complète corrige presque entièrement ces défauts : les longueurs sont à ±9 points près, exactes pour N et F. Il reste quelques battements sans fin nette (S).
 * **Ce que les métriques ne disent pas.** Aucune métrique ne remplace l'avis d'un cardiologue. On génère un battement isolé, sans rythme cardiaque ni intervalle RR.
 
 **Pistes d'amélioration :**
 
-* Entraînement complet sur GPU (6.B).
+* Refaire l'expérience d'utilité avec *w* = 0 à 0,5, qui donne des battements plus variés et moins mémorisés.
+* Lancer l'ablation `configs/natural_sampling.yaml`, pour mesurer l'effet du tirage rééquilibré sur la mémorisation de S et F.
+* Filtrer les quasi-copies avant le partage ou l'augmentation : rejeter les battements dont la DCR est inférieure au 5ᵉ percentile.
 * Séparation inter-patients.
 * Calendrier de bruit en cosinus ou paramétrisation *v*.
 * Conditionnement par l'intervalle RR.
@@ -348,11 +464,11 @@ Dans la version légère, seule la classe F est complétée : elle passe de 577 
 ├── app/app.py                 interface Gradio
 ├── scripts/                   download_data.sh, run_all.sh
 ├── runs/cpu_small/            modèle léger pré-entraîné : config.yaml, history.csv, loss.png, previews/, checkpoints/ema.pt
-├── runs/default/              (après entraînement GPU) même contenu pour le modèle complet
+├── runs/default/              modèle complet (GPU Kaggle) : config.yaml, history.csv, loss.png, previews/, checkpoints/ema.pt
 └── results/
     ├── eda/                   exploration du dataset
     ├── cpu_small/             métriques, summary.md, figures et échantillons du modèle léger
-    ├── figures/, metrics.json, summary.md   (après évaluation GPU) modèle complet
+    ├── figures/, metrics.json, summary.md   modèle complet (résultats finaux, §6.B)
     └── samples/               exemples générés par src/sample.py
 ```
 
@@ -371,7 +487,7 @@ Dans la version légère, seule la classe F est complétée : elle passe de 577 
 ### Outils d'IA utilisés
 *À rédiger honnêtement par le binôme, comme l'exige le guide.* Par exemple :
 
-> Nous avons utilisé l'assistant **Claude (Anthropic)** pour discuter du choix du sujet, pour produire une première version de la structure du dépôt, du code (modèle, diffusion, évaluation, application, notebook) et de ce README. L'assistant a aussi exécuté le pré-entraînement léger sur CPU (§6.A). Nous avons relu et testé ce code, entraîné le modèle complet sur Kaggle (§6.B), interprété les résultats et rédigé l'analyse. Les parties que nous avons modifiées ou écrites nous-mêmes sont : …
+> Nous avons utilisé l'assistant **Claude (Anthropic)** pour discuter du choix du sujet, pour produire une première version de la structure du dépôt, du code (modèle, diffusion, évaluation, application, notebook) et de ce README. L'assistant a aussi exécuté le pré-entraînement léger sur CPU (§6.A). L'assistant a également piloté, à notre demande, la mise en place et le lancement du notebook sur notre compte Kaggle, puis a rédigé une première analyse des résultats (§6.B). Nous avons relu et testé ce code, vérifié les résultats et l'analyse. Les parties que nous avons modifiées ou écrites nous-mêmes sont : …
 
 ### Contributions du binôme
 Le projet a été mené **entièrement en binôme, à deux sur le même poste** (programmation en binôme, *pair programming*). Toutes les étapes ont donc été réalisées ensemble par **Enzo NGUYEN** et **Noah GOGEON**, avec une part égale :
