@@ -58,7 +58,7 @@ Les détecteurs automatiques d'arythmies sont entraînés sur des électrocardio
 |---|---|
 | **Lien** | <https://www.kaggle.com/datasets/shayanfazeli/heartbeat> (fichiers `mitbih_train.csv` et `mitbih_test.csv`) |
 | **Origine** | La [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/1.0.0/) de PhysioNet : 48 enregistrements de 30 min, 47 patients. Le prétraitement est celui de Kachuee et al. (2018) |
-| **Licence** | La base d'origine est sous **Open Data Commons Attribution v1.0** (PhysioNet). Licence affichée sur Kaggle : **À COMPLÉTER** après vérification sur la page. Les données ne sont **pas** redistribuées dans ce dépôt : `scripts/download_data.sh` les télécharge |
+| **Licence** | La base d'origine est sous **Open Data Commons Attribution v1.0** (PhysioNet). La page Kaggle indique une licence **« Unknown »** (non précisée). Comme le dataset est un dérivé prétraité de MIT-BIH, nous appliquons les conditions de la base d'origine : citation des sources (§9), aucune redistribution. Les données ne sont **pas** redistribuées dans ce dépôt : `scripts/download_data.sh` les télécharge |
 | **Taille** | 87 554 battements d'entraînement et 21 892 de test, sur 187 points, en 5 classes. Après extraction de la validation : 78 799 en train, 8 755 en validation, 21 892 en test |
 | **Classes (AAMI)** | N normal, S supraventriculaire, V ventriculaire, F fusion, Q inclassable ou stimulé |
 
